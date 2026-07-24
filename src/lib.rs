@@ -20,7 +20,14 @@
 //! implementation of the wire; non-Rust games implement the archive/SDK wire
 //! straight from the specs. Nothing here is the DB registry (that is a
 //! platform-owned service, not a shared type).
-#![no_std]
+//! Feature tiers:
+//! - **base** (`no_std` + `alloc`): `slug`, `archive`, `live`, `constants` —
+//!   the wire types reachable from the game `logic` crates and the OpenVM guest.
+//! - **`std`**: the game-facing DTO surface games + the game-server share —
+//!   `seat_challenge`, `game_server`, `eth`. Browser-wasm and native both
+//!   enable it; only the no_std guest/logic stay on the bare base.
+//! - **`web`** (implies `std`): the browser SDK/eth postMessage helpers.
+#![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
 
@@ -31,3 +38,11 @@ pub mod slug;
 
 pub use constants::PAYOUT_UNIT;
 pub use slug::{GameId, GameIdError};
+
+// --- std DTO surface (games' frontends + the game-server) -------------------
+#[cfg(feature = "std")]
+pub mod eth;
+#[cfg(feature = "std")]
+pub mod game_server;
+#[cfg(feature = "std")]
+pub mod seat_challenge;

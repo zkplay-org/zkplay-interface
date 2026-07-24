@@ -26,9 +26,12 @@ rust-version = "1.85.0"
 # constants + the game-facing DTOs). Compiles for native AND wasm32 with no
 # target-specific deps.
 default = []
-# `std` opts into the std impls of the pure types (e.g. std error trait sugar).
-# The base already builds no_std via core::error::Error, so this is additive.
-std = ["serde/std", "serde_json?/std"]
+# `std` turns off `#![no_std]` and enables the game-facing DTO surface that
+# games (frontends: browser-wasm; and the game-server) share — the seat
+# challenge, the game-server registry DTOs, and the eth address helpers. These
+# are never touched by the no_std logic crates / OpenVM guest, so they sit
+# above the bare wire base. Pulls `hex`.
+std = ["serde/std", "serde_json?/std", "dep:hex"]
 # `web` adds the browser-only SDK halves (shell-side + game-side postMessage
 # helpers) and the eth/viem bridge that touch web-sys/js-sys. Implies std.
 web = [
@@ -40,7 +43,6 @@ web = [
     "dep:futures",
     "dep:futures-signals",
     "dep:serde_json",
-    "dep:hex",
 ]
 
 [dependencies]
