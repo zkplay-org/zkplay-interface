@@ -48,3 +48,7 @@ pub mod game_server;
 pub mod seat_challenge;
 #[cfg(feature = "std")]
 pub mod ticket;
+
+// --- web tier: the shell⇄game postMessage SDK (browser only) ----------------
+#[cfg(feature = "web")]
+pub mod sdk;
