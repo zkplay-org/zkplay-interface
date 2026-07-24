@@ -12,9 +12,8 @@
 //!   the archive header, release manifests, and routes). Replaces the closed
 //!   `enum GameId` the platform used to own.
 //!
-//! Modules absorbed from the monorepo's `zkplay-shared` / `zkplay-api-shared` /
-//! `zkplay-sdk` land here incrementally (archive, live, constants,
-//! seat_challenge, ticket, game_server, eth, sdk) — see SPLIT-REPOS.md §3.
+//! The shared modules both repos build against: archive, live, constants,
+//! seat_challenge, ticket (the read side), game_server, eth, sdk.
 //!
 //! **The spec docs stay normative.** This Rust crate is ONE conforming
 //! implementation of the wire; non-Rust games implement the archive/SDK wire

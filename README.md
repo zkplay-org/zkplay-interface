@@ -25,9 +25,8 @@ instead of corrupting replays or breaking the handshake silently.
 **Not here:** the DB game registry — that is a platform-owned service with no
 games-side copy.
 
-> The modules above land incrementally as the monorepo split proceeds; see
-> `../SPLIT-REPOS.md` §3. `src/slug.rs` is the first (the enum→newtype change
-> that lets the platform stop enumerating games).
+> `src/slug.rs`'s `GameId` is a validated-slug newtype — the platform does not
+> enumerate games, so identity at the wire boundary is just a slug.
 
 ## The crate: `zkplay-interface`
 
