@@ -1,0 +1,84 @@
+# zkplay-interface — the shared wire/type contract consumed by BOTH
+# ZKPLAY-PLATFORM and ZKPLAY-GAMES. Its own isolated workspace (a sibling repo,
+# not a member of either consumer's workspace); consumers depend on it by
+# sibling path (`../ZKPLAY-INTERFACE`) for local dev, crates.io for prod.
+#
+# `#![no_std]` + `alloc` at the base so the game `logic` crates AND the future
+# OpenVM RISC-V guest can consume the wire types (mirrors the discipline of the
+# monorepo's former `zkplay-shared`, whose modules this crate absorbs). The
+# browser-only SDK/eth helpers (web-sys) sit behind the additive `web` feature;
+# native consumers never pull them.
+#
+# Pull-don't-push: a dependency enters only when a module here demands it.
+[workspace]
+
+[package]
+name = "zkplay-interface"
+description = "Shared ZKPlay wire contracts: the engine WIT, the shell⇄game SDK protocol, the archive/session-record container, the live-wire framing, and the validated GameId slug. One conforming implementation of the normative specs."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+rust-version = "1.85.0"
+
+[features]
+# Default = pure no_std + alloc wire types (slug + archive + live framing +
+# constants + the game-facing DTOs). Compiles for native AND wasm32 with no
+# target-specific deps.
+default = []
+# `std` opts into the std impls of the pure types (e.g. std error trait sugar).
+# The base already builds no_std via core::error::Error, so this is additive.
+std = ["serde/std", "serde_json?/std"]
+# `web` adds the browser-only SDK halves (shell-side + game-side postMessage
+# helpers) and the eth/viem bridge that touch web-sys/js-sys. Implies std.
+web = [
+    "std",
+    "dep:wasm-bindgen",
+    "dep:wasm-bindgen-futures",
+    "dep:js-sys",
+    "dep:web-sys",
+    "dep:futures",
+    "dep:futures-signals",
+    "dep:serde_json",
+    "dep:hex",
+]
+
+[dependencies]
+# Wire types. serde WITHOUT default features so it stays no_std-usable (the
+# `logic` crates and the OpenVM guest). std impls opt in via the `std` feature.
+serde = { version = "1.0.228", default-features = false, features = ["derive"] }
+# The wire codec for the archive container + live framing (no_std + alloc).
+postcard = { version = "1.1.3", default-features = false, features = ["alloc"] }
+# JSON only inside the `web` SDK postMessage helpers (and the round-trip tests).
+serde_json = { version = "1.0.150", optional = true }
+hex = { version = "0.4.3", optional = true }
+
+# `web` feature only — the browser SDK shell/game helpers + eth bridge. EXACT
+# wasm-bindgen/web-sys pins must match both consumer repos (they move together).
+wasm-bindgen = { version = "=0.2.126", optional = true }
+wasm-bindgen-futures = { version = "0.4.76", optional = true }
+js-sys = { version = "0.3.103", optional = true }
+futures = { version = "0.3.31", optional = true }
+futures-signals = { version = "0.3.34", optional = true }
+
+[dependencies.web-sys]
+version = "=0.3.103"
+optional = true
+features = [
+    "console",
+    "Document",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlIFrameElement",
+    "Location",
+    "MessageEvent",
+    "Window",
+]
+
+[dev-dependencies]
+# The wire-type tests round-trip through JSON.
+serde_json = "1.0.150"
+
+[profile.release]
+lto = "thin"

@@ -1,0 +1,158 @@
+package zkplay:engine@0.1.0;
+
+/// The standard engine contract — types. The full specification, decisions,
+/// and platform numbers live in docs/WIT.md (LOCKED 2026-07-17); comments
+/// here carry the load-bearing rules only.
+///
+/// (WIT quirk: only one file per directory may doc-comment its `package`
+/// line, so headers sit below the declaration in both files.)
+interface types {
+  /// 32 bytes, wallet-derived in production. (WIT has no fixed-size arrays;
+  /// the host rejects any other length at the envelope level.)
+  type player-id = list<u8>;
+
+  /// The roster shapes a game can play. Matchmaking consumes these to form
+  /// matches; the formed roster is fixed at stake time. No late joins.
+  variant roster-shape {
+    /// Exactly n seats, no team structure (1v1; fixed-size FFA).
+    exact(u8),
+    /// Free-for-all with a size range: (min, max).
+    range(tuple<u8, u8>),
+    /// One entry per team, value = that team's seat count. [5, 5] is 5v5;
+    /// [1, 4] is an asymmetric 1-vs-4. Team index doubles as the role
+    /// index for asymmetric games.
+    teams(list<u8>),
+  }
+
+  /// Everything a match needs to exist.
+  record match-config {
+    /// Game-defined config, opaque to the host.
+    game-config: list<u8>,
+    /// 32 bytes of host-drawn randomness. Entropy the rules act on comes
+    /// in as data, never from ambient authority. Games typically stretch
+    /// it into a stream — a convention, not a contract: nothing re-runs a
+    /// match, so determinism is a per-game preference.
+    seed: list<u8>,
+    /// Seat index = list position. Seats are STAKED HUMANS.
+    players: list<player-id>,
+    /// Team index per seat (same length as `players`); absent for FFA/1v1.
+    /// Formed by matchmaking, validated by the rules against the declared
+    /// roster shape.
+    teams: option<list<u8>>,
+  }
+
+  /// A player input, enveloped by the host. Seat and arrival time are
+  /// stamped by the HOST — witness facts, never client claims. The pipe it
+  /// arrived on (datagram vs stream) is deliberately invisible: an input
+  /// that arrived is an arrived input.
+  record player-input {
+    seat: u8,
+    /// Milliseconds since match start (t=0 is `create`), host-stamped at
+    /// arrival.
+    at-ms: u64,
+    /// Game-defined payload, opaque to the host.
+    payload: list<u8>,
+  }
+
+  /// A seat the game is waiting on, and when the host's clock should call
+  /// time on it. The GAME computes the deadline; the HOST owns the wall
+  /// clock that enforces it.
+  record seat-deadline {
+    seat: u8,
+    /// Ms since match start after which the host must fire
+    /// `deadline-expired(seat)` if no input from this seat is accepted
+    /// first.
+    deadline-at-ms: u64,
+  }
+
+  /// Every way a match can advance, in one host-ordered sequence.
+  variant event {
+    /// A player said something.
+    input(player-input),
+    /// Fixed-dt tick (realtime cadence only). Payload is the tick index.
+    tick(u64),
+    /// A deadline the game set via `awaiting()` passed with no accepted
+    /// input from that seat. The ONLY clock event besides `tick`: the host
+    /// has no input-silence timer of its own. The host states the fact;
+    /// the RULES decide the consequence.
+    deadline-expired(u8),
+    /// This seat's presence lapsed — possibly temporarily. Witnessed by
+    /// QUIC connection loss (instant) or missed heartbeats (slow backstop
+    /// for half-open connections). The rules choose what it means: pause,
+    /// sticky input, forfeit countdown via `awaiting()`.
+    seat-dropped(u8),
+    /// The seat re-established its session (wallet-signed reconnect)
+    /// within the reconnect window.
+    seat-rejoined(u8),
+    /// Gone for good (host ruling: clean close, or reconnect window
+    /// exhausted).
+    seat-quit(u8),
+  }
+
+  /// Rejection is TOTAL: on error the state is unchanged, and the event is
+  /// NOT part of the match — it simply never happened.
+  variant rejection {
+    /// The rules refuse it: out of turn, illegal move, game already over…
+    illegal(string),
+    /// The envelope is garbage: undecodable payload, unknown seat.
+    malformed(string),
+  }
+
+  /// The settlement-bearing outcome.
+  record decided {
+    /// Parts-per-billion of the pot per seat (seat order, MUST sum to
+    /// exactly 1_000_000_000 — the host validates; violation = broken
+    /// component -> match fails -> refund). Indivisible remainders are the
+    /// RULES' job to distribute deterministically.
+    payouts: list<u32>,
+    /// Game-defined per-seat scores for leaderboards/tournaments. May be
+    /// empty; independent of payouts.
+    scores: list<s64>,
+  }
+
+  variant status {
+    in-progress,
+    decided(decided),
+  }
+
+  /// How the host must drive this game. Input pipes are NOT model-specific
+  /// (every game gets datagrams + the reliable stream); the model governs
+  /// tick cadence and the view-out pipe.
+  variant gameplay-model {
+    /// Host-driven fixed ticks at this Hz; views go out by datagram.
+    realtime(u16),
+    /// No tick loop; views go out on the reliable stream. Move deadlines
+    /// are game-computed via `awaiting()`.
+    turn-based,
+  }
+
+  /// Per-game wire limits, declared by the game, enforced by the host,
+  /// bounded by platform hard ceilings (docs/WIT.md "Provisional platform
+  /// numbers"). Compute budgets are platform policy, not declared here.
+  record limits {
+    /// Max bytes in a single `player-input.payload`.
+    max-input-bytes: u32,
+    /// Max accepted inputs per seat per second — the flood bound.
+    max-inputs-per-second: u16,
+    /// Max bytes a `view()` result may carry. Ceiling depends on model: a
+    /// realtime view must fit ONE datagram.
+    max-view-bytes: u32,
+    /// Max bytes an `archive-frame()` result may carry. 0 = this game does
+    /// not archive: `archive-frame` is never called, no watchable replay.
+    max-archive-frame-bytes: u32,
+  }
+
+  record descriptor {
+    model: gameplay-model,
+    /// Every roster shape this game can play.
+    rosters: list<roster-shape>,
+    /// This game's declared wire limits.
+    limits: limits,
+    /// Upper bound the RULES guarantee on match duration — the game must
+    /// force an outcome by here. The on-chain `finish-by` derives from it.
+    /// Includes any pause allowance the rules grant.
+    max-match-ms: u64,
+    /// Contract version, for forward compatibility.
+    engine-version: u32,
+  }
+}

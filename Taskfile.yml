@@ -1,0 +1,32 @@
+# ZKPLAY-INTERFACE — the shared wire/type contract repo.
+#
+# No secrets, no services: pure contract (WIT packages + one Rust crate). Both
+# consumer repos depend on it by sibling path for local dev.
+version: "3"
+
+silent: true
+
+tasks:
+  lint:
+    desc: "Format check + clippy (-D warnings, default + web) + both-target check + WIT parse."
+    cmds:
+      - cargo fmt --all --check
+      - cargo clippy --all-targets -- -D warnings
+      - cargo clippy --all-targets --features web -- -D warnings
+      # Both-target rule: the crate compiles for native AND wasm32 — pure
+      # no_std types for wasm workers/guests, `web` for browser frontends.
+      - cargo check --target wasm32-unknown-unknown
+      - cargo check --target wasm32-unknown-unknown --features web
+      # The WIT packages must parse (the single source of truth both repos
+      # symlink to).
+      - for d in wit/*/; do wasm-tools component wit "$d" > /dev/null; done
+
+  lint-fix:
+    desc: "Auto-format."
+    cmds:
+      - cargo fmt --all
+
+  test:
+    desc: "Run all tests (wire-shape, round-trip, unknown-message, slug validation)."
+    cmds:
+      - cargo test --all-features

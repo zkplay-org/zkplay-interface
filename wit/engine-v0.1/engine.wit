@@ -1,0 +1,43 @@
+package zkplay:engine@0.1.0;
+
+/// One component instance hosts exactly ONE match. The host creates a fresh
+/// store+instance per match and drops it when the match ends. Games needing
+/// physics/inference import those capability packages in their own world
+/// alongside these exports (docs/WIT.md "Opt-in capabilities").
+world engine {
+  use types.{descriptor, match-config, event, rejection, seat-deadline, status};
+
+  /// Static metadata; the host calls it once at load and the registry
+  /// republishes it. Must agree with the game's registry row.
+  export describe: func() -> descriptor;
+
+  /// Bring the match into existence — this instant is t=0, and the host
+  /// only calls it once every staked seat is connected. Fails only on
+  /// malformed config (including a roster that matches no declared shape).
+  export create: func(config: match-config) -> result<_, string>;
+
+  /// Advance the match. Total rejection (see `rejection`).
+  export step: func(e: event) -> result<_, rejection>;
+
+  /// The seats the game is waiting on, each with the game-computed
+  /// deadline the host must enforce. The host re-reads this after every
+  /// accepted step and re-arms its timers. Empty = nobody is on a clock —
+  /// idling is legal (`max-match-ms` backstops the match).
+  export awaiting: func() -> list<seat-deadline>;
+
+  /// The state THIS seat is allowed to see, after the latest step — or
+  /// `none`, meaning the host sends this seat nothing right now. The host
+  /// transmits the bytes verbatim without understanding them; content,
+  /// relevance, cadence, and encoding are all the game's (docs/WIT.md
+  /// "Interest management").
+  export view: func(seat: u8) -> option<list<u8>>;
+
+  /// The omniscient spectator frame for the match archive — NOT a player
+  /// view and not derivable from seat views; published only after
+  /// settlement (where hidden information is revealed). Only called if
+  /// `limits.max-archive-frame-bytes > 0`; an archiving game must ship a
+  /// playback renderer in its frontend bundle.
+  export archive-frame: func() -> option<list<u8>>;
+
+  export status: func() -> status;
+}
