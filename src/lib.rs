@@ -46,3 +46,5 @@ pub mod eth;
 pub mod game_server;
 #[cfg(feature = "std")]
 pub mod seat_challenge;
+#[cfg(feature = "std")]
+pub mod ticket;
