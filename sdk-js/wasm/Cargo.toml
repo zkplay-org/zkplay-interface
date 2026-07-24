@@ -1,0 +1,35 @@
+# The @zkplay/sdk wasm-bindgen bindings crate — a thin cdylib over
+# zkplay-interface's `sdk` (postMessage) + `live_client` (WebTransport wire).
+#
+# It is its OWN workspace (the empty [workspace] below) so INTERFACE's root
+# `task lint`/`test` never see it — this crate is cdylib + sdk-live, which pull
+# web-transport's native quinn backend off-wasm and only ever build for wasm32
+# (via `task sdk-js`). All wire logic lives in the parent crate; this is pure
+# JS-value marshalling.
+[workspace]
+
+[package]
+name = "zkplay-sdk-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+rust-version = "1.85.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+zkplay-interface = { path = "../..", features = ["sdk-live"] }
+# EXACT wasm-bindgen pin — must equal the parent crate's (0.2.126) and the
+# installed wasm-bindgen-cli, or the generated bindings are incompatible.
+wasm-bindgen = "=0.2.126"
+wasm-bindgen-futures = "0.4.76"
+js-sys = "=0.3.103"
+futures = "0.3.31"
+serde_json = "1.0.150"
+
+[profile.release]
+# Small, fast-loading module: LTO + size-opt (wasm-opt runs after in `task sdk-js`).
+lto = "thin"
+opt-level = "s"
