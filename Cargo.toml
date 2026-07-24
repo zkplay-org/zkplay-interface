@@ -45,6 +45,19 @@ web = [
     "dep:futures-signals",
     "dep:serde_json",
 ]
+# `sdk-live` adds the game-agnostic live-transport CLIENT (lookup → cert-pin →
+# WebTransport → Join/challenge/prove → view/input loop → signed outcome) that
+# the `@zkplay/sdk` npm package wraps. It pulls `web-transport` (→ native quinn
+# on host), so its deps are declared WASM-ONLY (see the target table below) and
+# its module is gated on `target_arch = "wasm32"` — the host `task lint`/`test`
+# never compile quinn. Implies `web` (it uses the postMessage Shell + eth).
+sdk-live = [
+    "web",
+    "dep:web-transport",
+    "dep:gloo-net",
+    "dep:gloo-timers",
+    "dep:bytes",
+]
 
 [dependencies]
 # Wire types. serde WITHOUT default features so it stays no_std-usable (the
@@ -82,6 +95,17 @@ features = [
     "MessageEvent",
     "Window",
 ]
+
+# `sdk-live` deps — WASM-ONLY so the native quinn backend that `web-transport`
+# pulls on host never lands in `task lint`/`test` (which compile `--features web`
+# and `--all-features` on the host). On wasm32 `web-transport` swaps to
+# `web_sys::WebTransport`; `gloo-net`/`gloo-timers` are the lookup HTTP + the
+# heartbeat timer; `bytes` is the datagram payload wrapper (pong).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-transport = { version = "0.10.6", optional = true }
+gloo-net = { version = "0.7.0", default-features = false, features = ["http", "json"], optional = true }
+gloo-timers = { version = "0.3.0", features = ["futures"], optional = true }
+bytes = { version = "1", optional = true }
 
 [dev-dependencies]
 # The wire-type tests round-trip through JSON.
