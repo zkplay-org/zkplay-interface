@@ -42,6 +42,10 @@ pub use slug::{GameId, GameIdError};
 // --- std DTO surface (games' frontends + the game-server) -------------------
 #[cfg(feature = "std")]
 pub mod eth;
+// Re-exported at the crate root (their home in the former api-shared), so
+// consumers write `zkplay_interface::format_eth_address`.
+#[cfg(feature = "std")]
+pub use eth::{format_eth_address, parse_eth_address};
 #[cfg(feature = "std")]
 pub mod game_server;
 #[cfg(feature = "std")]
