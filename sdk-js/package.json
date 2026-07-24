@@ -1,0 +1,33 @@
+{
+  "name": "@zkplay/sdk",
+  "version": "0.1.0",
+  "description": "The ZKPlay game-frontend SDK: shell embed + live WebTransport wire + replay, generated from the zkplay-interface Rust contract (zero drift).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./wasm": "./pkg/zkplay_sdk_wasm_bg.wasm"
+  },
+  "files": [
+    "dist",
+    "pkg",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zkplay-org/zkplay-interface.git",
+    "directory": "sdk-js"
+  }
+}

@@ -17,6 +17,11 @@ tasks:
       # no_std types for wasm workers/guests, `web` for browser frontends.
       - cargo check --target wasm32-unknown-unknown
       - cargo check --target wasm32-unknown-unknown --features web
+      # `sdk-live` (the live-transport client for @zkplay/sdk) is WASM-ONLY —
+      # it pulls web-transport's native quinn backend off-wasm, so it is linted
+      # ONLY on wasm32 and never host-compiled. Needs the WebTransport + JS
+      # getrandom cfgs (mirrors ZKPLAY-GAMES/.cargo/config.toml).
+      - RUSTFLAGS='--cfg=web_sys_unstable_apis --cfg=getrandom_backend="wasm_js"' cargo clippy --target wasm32-unknown-unknown --features sdk-live -- -D warnings
       # The WIT packages must parse (the single source of truth both repos
       # symlink to).
       - for d in wit/*/; do wasm-tools component wit "$d" > /dev/null; done
@@ -30,3 +35,22 @@ tasks:
     desc: "Run all tests (wire-shape, round-trip, unknown-message, slug validation)."
     cmds:
       - cargo test --all-features
+
+  sdk-js:
+    desc: "Build the @zkplay/sdk npm package (wasm build → wasm-bindgen → tsc). Needs the wasm32 target + wasm-bindgen-cli pinned to the wasm-bindgen crate version."
+    dir: sdk-js
+    cmds:
+      # Drift guard: wasm-bindgen CLI MUST equal the crate pin or the generated
+      # bindings are silently incompatible.
+      - |
+        pin="$(grep -m1 '^wasm-bindgen = ' wasm/Cargo.toml | sed -E 's/.*=([0-9.]+).*/\1/')"
+        have="$(wasm-bindgen --version | awk '{print $2}')"
+        test "$have" = "$pin" || { echo "✗ wasm-bindgen-cli $have != crate pin $pin (run: cargo install wasm-bindgen-cli --version $pin)"; exit 1; }
+        echo "✓ wasm-bindgen $have matches the crate pin"
+      # WebTransport + JS getrandom cfgs (mirrors ZKPLAY-GAMES/.cargo/config.toml).
+      - RUSTFLAGS='--cfg=web_sys_unstable_apis --cfg=getrandom_backend="wasm_js"' cargo build --release --manifest-path wasm/Cargo.toml --target wasm32-unknown-unknown
+      - wasm-bindgen wasm/target/wasm32-unknown-unknown/release/zkplay_sdk_wasm.wasm --out-dir pkg --target web --typescript
+      # Size-opt (best effort; leaves the bindgen output intact if wasm-opt is absent/unhappy).
+      - wasm-opt -Os pkg/zkplay_sdk_wasm_bg.wasm -o pkg/opt.wasm && mv pkg/opt.wasm pkg/zkplay_sdk_wasm_bg.wasm || echo "… skipping wasm-opt"
+      - npm install --no-fund --no-audit
+      - npm run build

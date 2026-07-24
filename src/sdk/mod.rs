@@ -23,3 +23,10 @@ pub mod game;
 pub mod protocol;
 pub mod shell;
 pub mod timeline;
+
+// The game-agnostic live-match transport driver (the "SDK seed") — the client
+// every game frontend runs and the `@zkplay/sdk` npm package wraps. Gated on
+// `sdk-live` AND wasm32: it pulls `web-transport` (native quinn off-wasm), so
+// it is browser-only and never lands in the host-side `task lint`/`test`.
+#[cfg(all(feature = "sdk-live", target_arch = "wasm32"))]
+pub mod live_client;
