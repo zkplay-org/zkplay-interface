@@ -1,4 +1,4 @@
-package zkplay:engine@0.1.0;
+package zkplay:engine@0.2.0;
 
 /// The standard engine contract — types. The full specification, decisions,
 /// and platform numbers live in docs/WIT.md (LOCKED 2026-07-17); comments
@@ -126,33 +126,42 @@ interface types {
     turn-based,
   }
 
-  /// Per-game wire limits, declared by the game, enforced by the host,
-  /// bounded by platform hard ceilings (docs/WIT.md "Provisional platform
-  /// numbers"). Compute budgets are platform policy, not declared here.
-  record limits {
-    /// Max bytes in a single `player-input.payload`.
-    max-input-bytes: u32,
-    /// Max accepted inputs per seat per second — the flood bound.
-    max-inputs-per-second: u16,
-    /// Max bytes a `view()` result may carry. Ceiling depends on model: a
-    /// realtime view must fit ONE datagram.
-    max-view-bytes: u32,
-    /// Max bytes an `archive-frame()` result may carry. 0 = this game does
-    /// not archive: `archive-frame` is never called, no watchable replay.
-    max-archive-frame-bytes: u32,
-  }
+  /// WIRE LIMITS ARE NOT DECLARED HERE — they are platform policy, uniform
+  /// across every game, and the host enforces them whatever a game believes
+  /// (docs/WIT.md "Platform wire limits").
+  ///
+  /// v0.1 had a `limits` record in the descriptor. It bought nothing. The two
+  /// input bounds are the host defending itself against a client, so the host
+  /// must pick them; the two output bounds are assertions about the game's OWN
+  /// output, which is not a defence at all. What variation the four reference
+  /// games showed tracked `gameplay-model` — which the host already knows, and
+  /// already uses to pick the view bound, because a realtime view must fit ONE
+  /// datagram and a turn-based one rides a reliable stream.
+  ///
+  /// A game that wants a tighter bound than the platform's should reject in its
+  /// own `step` — that is game logic, and it is the game's to write.
 
   record descriptor {
     model: gameplay-model,
     /// Every roster shape this game can play.
     rosters: list<roster-shape>,
-    /// This game's declared wire limits.
-    limits: limits,
+    /// Whether this game produces a spectator archive. A CAPABILITY, not a
+    /// size: v0.1 spelled it `max-archive-frame-bytes > 0`, which hid a yes/no
+    /// inside a byte count. When false the host never calls `archive-frame`
+    /// and the match has no watchable replay. When true the game must ship a
+    /// playback renderer in its frontend bundle; the frame SIZE bound is the
+    /// platform's, like every other wire limit.
+    archives: bool,
     /// Upper bound the RULES guarantee on match duration — the game must
     /// force an outcome by here. The on-chain `finish-by` derives from it.
     /// Includes any pause allowance the rules grant.
+    ///
+    /// Still declared, unlike the wire limits: only the rules know how long
+    /// they guarantee a match will take. The platform bounds it (it must fit
+    /// the escrow's settlement window) but cannot derive it.
     max-match-ms: u64,
-    /// Contract version, for forward compatibility.
+    /// Contract version, for forward compatibility. **2** for this contract;
+    /// v0.1's descriptor is a different shape and the host refuses it.
     engine-version: u32,
   }
 }
