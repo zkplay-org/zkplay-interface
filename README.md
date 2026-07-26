@@ -14,7 +14,7 @@ instead of corrupting replays or breaking the handshake silently.
 
 | Contract | Form | Path |
 |---|---|---|
-| Generic engine WIT | `zkplay:engine` (v0.1) | `wit/engine-v0.1/` |
+| Generic engine WIT | `zkplay:engine` (v0.2) | `wit/engine-v0.2/` |
 | `GameId` | validated-slug newtype (replaces the old closed `enum GameId`) | `src/slug.rs` |
 | Archive container | postcard session-record header/frames/trailer | `src/archive.rs` |
 | Live wire | the game⇄game-server framing/protocol/codec | `src/live/` |
@@ -66,8 +66,16 @@ task test
 
 ## Evolving the contract
 
-A contract bump is a **new sibling** (`wit/engine-v0.2/`, a new `ARCHIVE_VERSION`
+A contract bump is a **new sibling** (`wit/engine-v0.3/`, a new `ARCHIVE_VERSION`
 arm, a `protocol_version` bump), never an in-place mutation — engines, archives,
 and frontends each target exactly one version, recorded in the platform catalog
 row. Because both repos build against the same definition, a breaking change
 fails to compile on both sides at once instead of drifting silently.
+
+**v0.1 → v0.2 was the one exception, and deliberately so.** It was a rename, not
+a sibling: v0.1 never shipped. No third-party engine was ever built against it,
+the only implementations were the four reference games and the conformance
+double, and all of them move together in one commit. Keeping a dead sibling
+would have meant carrying a second binding module and a second supported
+`engine-version` for zero consumers. From v0.2 on — the first contract a
+stranger can publish against — the sibling rule is real.

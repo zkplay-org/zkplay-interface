@@ -1,4 +1,4 @@
-package zkplay:engine@0.1.0;
+package zkplay:engine@0.2.0;
 
 /// One component instance hosts exactly ONE match. The host creates a fresh
 /// store+instance per match and drops it when the match ends. Games needing
